@@ -403,7 +403,7 @@ func appView(content, title string) tea.View {
 	view := tea.NewView(content)
 	view.AltScreen = true
 	view.MouseMode = tea.MouseModeCellMotion
-	view.WindowTitle = title
+	view.WindowTitle = fmt.Sprintf("%s (%s)", title, version)
 	return view
 }
 

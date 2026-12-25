@@ -22,8 +22,23 @@ CGO_ENABLED=0 go build -o archnews .
 ./archnews
 ```
 
-The build creates a self-contained `./archnews` executable. Network access is
-needed to fetch the latest stories and their full text.
+The build creates a self-contained `./archnews` executable. Use `./archnews --version`
+to print its version. Network access is needed to fetch the latest stories and their full text.
+
+## Releases
+
+You choose and bump release versions manually; the workflow never increments
+the version for you. Start at `v1.0.0`, then push each semantic version tag to
+start a release:
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+GitHub Actions builds static Linux binaries for amd64 and arm64, packages them,
+generates `SHA256SUMS`, and publishes a GitHub Release. The release tag is
+embedded in each binary and shown by `--version`.
 
 ## Keys
 
