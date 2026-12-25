@@ -3,6 +3,8 @@ name: Release
 on:
   push:
     branches: [main]
+    paths:
+      - "src/**"
     tags:
       - "v*"
 
@@ -24,10 +26,12 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version-file: src/go.mod
+          cache-dependency-path: src/go.sum
           cache: true
 
       - name: Run tests
+        working-directory: src
         run: go test ./...
 
   version:
@@ -101,7 +105,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version-file: src/go.mod
+          cache-dependency-path: src/go.sum
           cache: true
 
       - name: Build and package
@@ -112,10 +117,10 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           binary=archnews
-          CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" go build \
+          (cd src && CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" go build \
             -trimpath \
             -ldflags "-s -w -X main.version=${VERSION}" \
-            -o "dist/${binary}" .
+            -o "../dist/${binary}" .)
 
           archive="archnews_${VERSION}_linux_${GOARCH}"
           tar -czf "dist/${archive}.tar.gz" -C dist "$binary"

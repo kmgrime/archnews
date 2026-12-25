@@ -18,7 +18,7 @@ read articles without leaving your terminal.
 Requires Go 1.26 or newer.
 
 ```sh
-CGO_ENABLED=0 go build -o archnews .
+(cd src && CGO_ENABLED=0 go build -o ../archnews .)
 ./archnews
 ```
 
@@ -30,7 +30,8 @@ to print its version. Network access is needed to fetch the latest stories and t
 The current version baseline is `v1.0.0`. Each successful push to `main`
 automatically creates the next patch tag and publishes a release (`v1.0.1`,
 `v1.0.2`, and so on). You control major and minor bumps by pushing a tag such as
-`v2.0.0`; subsequent `main` pushes continue at `v2.0.1`.
+`v2.0.0`; subsequent `main` pushes continue at `v2.0.1`. Automatic patch
+releases run only when a push to `main` changes files under `src/`.
 
 ```sh
 # Manual major/minor bump; the tag itself triggers a release.
@@ -57,7 +58,9 @@ binary and shown by `--version`.
 
 ## Development
 
+The Go module, application source, and Go tests live under `src/`.
+
 ```sh
-go test ./...
-CGO_ENABLED=0 go build -o archnews .
+(cd src && go test ./...)
+(cd src && CGO_ENABLED=0 go build -o ../archnews .)
 ```
