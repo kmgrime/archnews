@@ -27,18 +27,20 @@ to print its version. Network access is needed to fetch the latest stories and t
 
 ## Releases
 
-You choose and bump release versions manually; the workflow never increments
-the version for you. Start at `v1.0.0`, then push each semantic version tag to
-start a release:
+The current version baseline is `v1.0.0`. Each successful push to `main`
+automatically creates the next patch tag and publishes a release (`v1.0.1`,
+`v1.0.2`, and so on). You control major and minor bumps by pushing a tag such as
+`v2.0.0`; subsequent `main` pushes continue at `v2.0.1`.
 
 ```sh
-git tag v1.0.0
-git push origin v1.0.0
+# Manual major/minor bump; the tag itself triggers a release.
+git tag v2.0.0
+git push origin v2.0.0
 ```
 
-GitHub Actions builds static Linux binaries for amd64 and arm64, packages them,
-generates `SHA256SUMS`, and publishes a GitHub Release. The release tag is
-embedded in each binary and shown by `--version`.
+Each GitHub Release includes static Linux amd64 and arm64 tarballs containing
+the `archnews` binary, plus `SHA256SUMS`. The release tag is embedded in each
+binary and shown by `--version`.
 
 ## Keys
 
