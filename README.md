@@ -1,24 +1,46 @@
-
 ```
     _             _     _   _
    / \   _ __ ___| |__ | \ | | _____      _____
   / _ \ | '__/ __| '_ \|  \| |/ _ \ \ /\ / / __|
  / ___ \| | | (__| | | | |\  |  __/\ V  V /\__ \
 /_/   \_\_|  \___|_| |_|_| \_|\___| \_/\_/ |___/
+            A r c h  L i n u x  N e w s
 ```
 
 [![CI](https://img.shields.io/github/actions/workflow/status/kmgrime/archnews/ci.yml?branch=main)](https://github.com/kmgrime/archnews/actions/workflows/ci.yml)
-[![codecov](https://img.shields.io/codecov/c/github/kmgrime/archnews?branch=main)](https://codecov.io/gh/kmgrime/archnews)
-[![Python versions](https://img.shields.io/badge/python-3.13-blue)](https://www.python.org/)
 
----
-A small CLI tool to fetch the Arch Linux news.
+A small, polished terminal reader for Arch Linux news, built with Go and Charm.
+Browse the 100 latest stories, load the full archive on demand, search titles, and
+read articles without leaving your terminal.
 
-Local testing
-- Create and activate a virtual environment for your platform.
-- Install test dependencies (pytest, coverage) and run tests:
+## Build and run
+
+Requires Go 1.26 or newer.
+
+```sh
+CGO_ENABLED=0 go build -o archnews .
+./archnews
 ```
-python -m pip install --upgrade pip
-pip install pytest uv
-uv run pytest
+
+The build creates a self-contained `./archnews` executable. Network access is
+needed to fetch the latest stories and their full text.
+
+## Keys
+
+| Key | Action |
+| --- | --- |
+| `j` / `k`, `↓` / `↑` | Move through stories or scroll the article |
+| `Enter` | Open a story or activate **Load all articles** |
+| `Esc` | Return to the story list or cancel search |
+| `/` | Search loaded article titles and authors |
+| `gg` / `G` | Jump to the top / bottom |
+| `Ctrl+D` / `Ctrl+U` | Half-page down / up |
+| `r` | Refresh the latest 100 stories |
+| `q` | Quit |
+
+## Development
+
+```sh
+go test ./...
+CGO_ENABLED=0 go build -o archnews .
 ```
