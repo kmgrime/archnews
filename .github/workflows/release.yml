@@ -2,24 +2,23 @@ name: Release
 
 on:
   push:
+    branches: [main]
+    paths:
+      - "src/**"
     tags:
       - "v*"
 
 permissions:
   contents: write
 
+concurrency:
+  group: archnews-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  build:
-    name: Build ${{ matrix.goos }}-${{ matrix.goarch }}
+  test:
+    name: Test Go application
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - goos: linux
-            goarch: amd64
-          - goos: linux
-            goarch: arm64
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -27,53 +26,123 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version-file: src/go.mod
+          cache-dependency-path: src/go.sum
           cache: true
 
-      - name: Validate release tag
+      - name: Run tests
+        working-directory: src
+        run: go test ./...
+
+  version:
+    name: Tag release version
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - name: Check out full history and tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Select or create release version
+        id: release
         env:
-          VERSION: ${{ github.ref_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
-          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
-            echo "Tag must use semantic versioning, for example v1.0.0 or v1.0.0-rc.1"
-            exit 1
+          set -euo pipefail
+          version_regex='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+
+          if [[ "$REF" == refs/tags/* ]]; then
+            version="$REF_NAME"
+            if [[ ! "$version" =~ $version_regex ]]; then
+              echo "Tag must use semantic versioning, for example v1.0.0"
+              exit 1
+            fi
+          else
+            # Re-runs for a commit that already has a release tag reuse it.
+            version="$(git tag --points-at "$COMMIT_SHA" --list 'v*' \
+              | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+              | sort -V \
+              | tail -n 1 || true)"
+
+            if [[ -z "$version" ]]; then
+              latest="$(git tag --merged "$COMMIT_SHA" --list 'v*' --sort=-version:refname \
+                | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+                | head -n 1 || true)"
+              if [[ -z "$latest" ]]; then
+                echo "No stable version tag found; add the initial v1.0.0 tag first."
+                exit 1
+              fi
+
+              IFS=. read -r major minor patch <<< "${latest#v}"
+              version="v${major}.${minor}.$((10#$patch + 1))"
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git tag -a "$version" "$COMMIT_SHA" -m "Release $version"
+              git push origin "$version"
+            fi
           fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Release version: $version"
+
+  build:
+    name: Build linux-${{ matrix.goarch }}
+    needs: version
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        goarch: [amd64, arm64]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: src/go.mod
+          cache-dependency-path: src/go.sum
+          cache: true
 
       - name: Build and package
         env:
-          VERSION: ${{ github.ref_name }}
-          GOOS: ${{ matrix.goos }}
+          VERSION: ${{ needs.version.outputs.version }}
           GOARCH: ${{ matrix.goarch }}
         run: |
           set -euo pipefail
           mkdir -p dist
           binary=archnews
-          CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build \
+          (cd src && CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" go build \
             -trimpath \
             -ldflags "-s -w -X main.version=${VERSION}" \
-            -o "dist/${binary}" .
+            -o "../dist/${binary}" .)
 
-          archive="archnews_${VERSION}_${GOOS}_${GOARCH}"
+          archive="archnews_${VERSION}_linux_${GOARCH}"
           tar -czf "dist/${archive}.tar.gz" -C dist "$binary"
           rm "dist/${binary}"
 
-      - name: Upload packaged binary
+      - name: Upload tarball
         uses: actions/upload-artifact@v4
         with:
-          name: release-${{ matrix.goos }}-${{ matrix.goarch }}
-          path: dist/*
+          name: release-linux-${{ matrix.goarch }}
+          path: dist/*.tar.gz
           if-no-files-found: error
           retention-days: 1
 
   publish:
     name: Publish GitHub release
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     steps:
       - name: Download packaged binaries
         uses: actions/download-artifact@v4
         with:
-          pattern: release-*
+          pattern: release-linux-*
           path: dist
           merge-multiple: true
 
@@ -81,11 +150,13 @@ jobs:
         working-directory: dist
         run: sha256sum archnews_* > SHA256SUMS
 
-      - name: Create release
+      - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.version.outputs.version }}
+          name: Arch News ${{ needs.version.outputs.version }}
           generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(needs.version.outputs.version, '-') }}
           files: dist/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
